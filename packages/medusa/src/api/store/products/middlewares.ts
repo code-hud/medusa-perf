@@ -26,6 +26,10 @@ import {
 import * as QueryConfig from "./query-config"
 import { StoreGetProductsParams } from "./validators"
 
+let salesChannelCountCache: number | undefined
+let salesChannelCountCacheTime = 0
+const SALES_CHANNEL_COUNT_CACHE_TTL = 60_000 // 1 minute
+
 async function applyMaybeLinkFilterIfNecessary(
   req: MedusaRequest,
   res: MedusaResponse,
@@ -39,18 +43,26 @@ async function applyMaybeLinkFilterIfNecessary(
     return next()
   }
 
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  const salesChannelsQueryRes = await query.graph({
-    entity: "sales_channels",
-    fields: ["id"],
-    pagination: {
-      skip: 0,
-      take: 1,
-    },
-  })
+  const now = Date.now()
+  if (
+    salesChannelCountCache === undefined ||
+    now - salesChannelCountCacheTime > SALES_CHANNEL_COUNT_CACHE_TTL
+  ) {
+    const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+    const salesChannelsQueryRes = await query.graph({
+      entity: "sales_channels",
+      fields: ["id"],
+      pagination: {
+        skip: 0,
+        take: 1,
+      },
+    })
 
-  const salesChannelCount = salesChannelsQueryRes.metadata?.count ?? 0
-  if (!(salesChannelCount > 1)) {
+    salesChannelCountCache = salesChannelsQueryRes.metadata?.count ?? 0
+    salesChannelCountCacheTime = now
+  }
+
+  if (!(salesChannelCountCache > 1)) {
     delete req.filterableFields.sales_channel_id
     return next()
   }
