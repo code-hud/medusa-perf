@@ -98,11 +98,7 @@ export class RemoteJoiner {
             )
 
             if (isDefined(filteredFields)) {
-              filteredData[key] = RemoteJoiner.filterFields(
-                data[key],
-                expand.fields,
-                expand.expands
-              )
+              filteredData[key] = filteredFields
             }
           }
         }
